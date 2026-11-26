@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracktion Benchmarks</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --panel-2: #fafbfc; --border: #e2e5ea; --border-strong: #cfd4dc;
+    --text: #1b2130; --muted: #687185; --faint: #9aa1b0;
+    --accent: #2f6fde; --accent-hover: #255cc0; --accent-weak: #e9f0fd; --accent-text: #ffffff;
+    --chip: #eef1f5; --danger: #c8453a; --lock: #b7791f; --lock-weak: #fdf3e1;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.07);
+    --radius: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1117; --panel: #161a22; --panel-2: #12161d; --border: #262c37; --border-strong: #343b48;
+      --text: #e5e8ee; --muted: #98a1b3; --faint: #6b7385;
+      --accent: #6b9cff; --accent-hover: #86aeff; --accent-weak: #1b2741; --accent-text: #0e1117;
+      --chip: #20252f; --danger: #f07167; --lock: #e0a542; --lock-weak: #2e2415;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  button, input, select { font: inherit; color: inherit; }
+  svg { flex: none; }
+
+  /* Header */
+  header { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--accent-text); display: grid; place-items: center; }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+  .brand p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .pill { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px; background: var(--lock-weak); color: var(--lock); }
+  header .spacer { flex: 1; }
+  header a { color: var(--muted); text-decoration: none; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  header a:hover { color: var(--text); }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); height: calc(100% - 60px); }
+  aside { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+  main { overflow: auto; padding: 18px 22px 40px; min-width: 0; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; height: auto; }
+    aside { border-right: 0; border-bottom: 1px solid var(--border); max-height: 75vh; }
+  }
+
+  /* Sidebar sections */
+  .section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .section-title { font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+  .field > label, .field-label { display: block; font-size: 12.5px; font-weight: 550; color: var(--muted); margin-bottom: 5px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { min-width: 0; }
+
+  .seg { display: inline-flex; width: 100%; background: var(--chip); border-radius: 7px; padding: 2px; gap: 2px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 5px 8px; border-radius: 5px; cursor: pointer; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--text); box-shadow: var(--shadow); font-weight: 550; }
+
+  select, input[type="date"], input[type="search"] {
+    width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--panel); outline: none;
+  }
+  select:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
+  input[type="date"] { padding: 0 6px; }
+  .presets { display: flex; gap: 4px; margin-top: 6px; }
+  .presets button { flex: 1; border: 1px solid var(--border); background: transparent; border-radius: 5px; padding: 2px 0; font-size: 12px; color: var(--muted); cursor: pointer; }
+  .presets button:hover { border-color: var(--border-strong); color: var(--text); }
+  .presets button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-weak); }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; user-select: none; }
+  .check input { margin: 0; accent-color: var(--accent); width: 15px; height: 15px; }
+  .check.disabled { color: var(--faint); cursor: default; }
+
+  /* Picker */
+  .picker { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .picker .section { border-bottom: 0; padding-bottom: 8px; }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 9px; top: 9px; color: var(--faint); }
+  .search input { padding-left: 30px; }
+  .cats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+  .chip { border: 1px solid transparent; background: var(--chip); color: var(--muted); border-radius: 99px; padding: 2px 9px; font-size: 12px; cursor: pointer; }
+  .chip:hover { color: var(--text); }
+  .chip[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); border-color: var(--accent); }
+  .tree { flex: 1; overflow: auto; padding: 0 8px 10px; border-top: 1px solid var(--border); }
+  .tree-msg { padding: 18px 10px; color: var(--muted); font-size: 13px; display: flex; gap: 10px; align-items: center; }
+  .cat-head { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; padding: 9px 6px 5px; cursor: pointer; font-weight: 650; font-size: 12.5px; color: var(--text); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+  .cat-head .chev { transition: transform .12s; color: var(--muted); }
+  .cat[data-open="false"] .chev { transform: rotate(-90deg); }
+  .cat[data-open="false"] .cat-body { display: none; }
+  .count { margin-left: auto; font-size: 11.5px; font-weight: 500; color: var(--faint); }
+  .bm-row { display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  .bm-row:hover { background: var(--panel-2); }
+  .bm-row input { margin: 2px 0 0; accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+  .bm-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .bm-name span { font-weight: 550; }
+  .bm-children { margin-left: 22px; border-left: 1px solid var(--border); padding-left: 2px; }
+  .bm-desc { color: var(--muted); font-size: 12.5px; }
+  .bm-row.selected { background: var(--accent-weak); }
+  .bm-row.selected span { color: var(--text); }
+  .shown-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-top: 6px; flex: none; }
+  .picker-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--panel-2); }
+  .picker-foot .sel { font-size: 13px; color: var(--muted); }
+  .picker-foot .spacer { flex: 1; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--panel); cursor: pointer; font-weight: 550; font-size: 13px; white-space: nowrap; }
+  .btn:hover:not(:disabled) { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .link-btn { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font-size: 13px; }
+  .link-btn:disabled { color: var(--faint); cursor: default; }
+  .icon-btn { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+  .icon-btn:hover { background: var(--chip); color: var(--text); }
+  .icon-btn.lock[aria-pressed="true"] { color: var(--lock); background: var(--lock-weak); }
+
+  /* Toolbar */
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
+  .toolbar h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 8px; }
+  .toolbar h2 .count { margin: 0; font-size: 13px; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar .seg { width: auto; }
+  .controls { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); margin: 10px 0 16px; }
+  .controls-head { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 10px 16px; cursor: pointer; text-align: left; }
+  .controls-head .chev { color: var(--muted); transition: transform .12s; }
+  .controls[data-collapsed="true"] .controls-head .chev { transform: rotate(-90deg); }
+  .controls-summary { display: none; flex-wrap: wrap; gap: 4px; }
+  .controls[data-collapsed="true"] .controls-summary { display: flex; }
+  .controls[data-collapsed="true"] .controls-hint { display: none; }
+  .controls[data-collapsed="true"] .controls-body { display: none; }
+  .controls-body { display: flex; flex-wrap: wrap; gap: 14px 22px; padding: 0 16px 14px; }
+  .controls-body .field { margin: 0; max-width: 100%; }
+  .display-field { padding-left: 20px; border-left: 1px solid var(--border); }
+  .checks { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 6px; }
+  .checks .check { padding: 1px 0; font-size: 12.5px; }
+  @media (max-width: 1400px) { .display-field { padding-left: 0; border-left: 0; } }
+
+  /* Stacked layout: one full-width strip per chart, details on the left */
+  .grid.stacked { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .grid.stacked .card { display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  .grid.stacked .card-head { grid-column: 1; grid-row: 1; border-right: 1px solid var(--border); padding-bottom: 10px; }
+  .grid.stacked .card-foot { grid-column: 1; grid-row: 2; border-right: 1px solid var(--border); flex-direction: column; gap: 2px; }
+  .grid.stacked .card-body { grid-column: 2; grid-row: 1 / span 2; height: 200px; padding: 8px 12px; }
+  @media (max-width: 900px) { .grid.stacked .card { display: flex; } .grid.stacked .card-head, .grid.stacked .card-foot { border-right: 0; } }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 1px 7px; border-radius: 4px; background: var(--chip); color: var(--muted); white-space: nowrap; }
+  .tag.locked { background: var(--lock-weak); color: var(--lock); }
+
+  /* Cards */
+  .grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; min-width: 0; }
+  .card.is-locked { border-color: color-mix(in srgb, var(--lock) 45%, var(--border)); }
+  .card-head { display: flex; gap: 10px; padding: 12px 12px 4px 14px; }
+  .card-titles { flex: 1; min-width: 0; }
+  .card-title { font-weight: 620; font-size: 14px; overflow-wrap: anywhere; }
+  .card-sub { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  .card .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .card-actions { display: flex; gap: 2px; align-items: flex-start; }
+  .card-body { position: relative; height: 240px; padding: 4px 10px 6px; }
+  .card-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+  .card-msg:empty { display: none; }
+  .card-foot { padding: 6px 14px 10px; font-size: 12px; color: var(--faint); display: flex; gap: 14px; flex-wrap: wrap; border-top: 1px solid var(--border); }
+  .card-foot b { color: var(--muted); font-weight: 600; }
+
+  .empty { border: 1.5px dashed var(--border-strong); border-radius: var(--radius); padding: 48px 24px; text-align: center; color: var(--muted); }
+  .empty h3 { margin: 0 0 6px; color: var(--text); font-size: 16px; }
+  .empty ol { display: inline-block; text-align: left; margin: 10px 0 0; padding-left: 20px; line-height: 1.8; }
+
+  .note { margin-top: 22px; font-size: 12px; color: var(--faint); }
+
+  .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 6px; font-size: 13px; opacity: 0; transition: .18s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .link-box { position: fixed; top: 70px; right: 20px; width: min(520px, calc(100vw - 40px)); background: var(--panel); border: 1px solid var(--border-strong);
+              border-radius: var(--radius); box-shadow: 0 8px 24px rgba(16,24,40,.18); padding: 10px 10px 8px 12px; z-index: 20; }
+  .link-box[hidden] { display: none; }
+  .link-box input { flex: 1; height: 32px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--panel-2); font-size: 12.5px; }
+  .link-box-msg { font-size: 12px; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="2" y="9" width="3" height="7" rx="1"/><rect x="7.5" y="4" width="3" height="12" rx="1"/><rect x="13" y="7" width="3" height="9" rx="1"/></svg>
+    </div>
+    <div>
+      <h1>Tracktion Benchmarks</h1>
+      <p>Performance history of the tracktion_engine benchmark suite</p>
+    </div>
+    <span class="pill">Prototype</span>
+  </div>
+  <div class="spacer"></div>
+  <a href="https://github.com/Tracktion/tracktion_engine/tree/develop/examples/Benchmarks" target="_blank" rel="noopener">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.23 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+    Benchmarks source
+  </a>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="picker">
+      <div class="section">
+        <div class="section-title">Benchmarks <span class="count" id="catalogCount"></span></div>
+        <div class="search">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>
+          <input type="search" id="search" placeholder="Search name or description" autocomplete="off">
+        </div>
+        <div class="cats" id="cats"></div>
+      </div>
+      <div class="tree" id="tree"><div class="tree-msg"><div class="spinner"></div> Loading benchmark list...</div></div>
+      <div class="picker-foot">
+        <span class="sel" id="selCount">None selected</span>
+        <button class="link-btn" id="clearSel" disabled>Clear</button>
+        <span class="spacer"></span>
+        <button class="btn" id="replaceBtn" disabled title="Remove unlocked charts, then add the selection">Replace</button>
+        <button class="btn primary" id="addBtn" disabled title="Add the selection to the charts">Add</button>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <h2>Charts <span class="count" id="chartCount"></span></h2>
+      <span class="spacer"></span>
+      <div class="seg" id="colsSeg" title="Chart layout">
+        <button data-v="stack" title="One full-width chart per row">Stacked</button>
+        <button data-v="2" title="Two-column grid">Grid 2</button>
+        <button data-v="3" title="Three-column grid">Grid 3</button>
+      </div>
+      <button class="btn" id="refreshBtn" title="Fetch the latest results for unlocked charts">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M13.5 2.5v3h-3"/></svg>Refresh
+      </button>
+      <button class="btn" id="clearUnlockedBtn">Clear unlocked</button>
+      <button class="btn" id="copyLinkBtn" title="Copy a link to this setup">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9"/><path d="M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.9-.9"/></svg>Copy link
+      </button>
+    </div>
+    <div class="controls" id="controls" data-collapsed="false">
+      <button class="controls-head" id="controlsToggle" aria-expanded="true">
+        <svg class="chev" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 4.5 3 3 3-3"/></svg>
+        <span class="section-title" style="margin:0">Scope &amp; display</span>
+        <span class="controls-summary" id="controlsSummary"></span>
+        <span class="count controls-hint">applies to all unlocked charts</span>
+      </button>
+      <div class="controls-body">
+        <div class="field" style="width: 240px">
+          <div class="field-label">Platform</div>
+          <div class="seg" id="platformSeg"></div>
+        </div>
+        <div class="field" style="width: 160px">
+          <label for="branchSelect">Branch</label>
+          <select id="branchSelect"><option value="refs/heads/develop">develop</option></select>
+        </div>
+        <div class="field" style="width: 270px">
+          <div class="field-label">Date range</div>
+          <div class="row">
+            <input type="date" id="fromDate" aria-label="From">
+            <span style="color:var(--faint)">to</span>
+            <input type="date" id="toDate" aria-label="To" title="Leave empty for now">
+          </div>
+          <div class="presets" id="presets"></div>
+        </div>
+        <div class="field display-field" style="width: 230px">
+          <div class="field-label">Display</div>
+          <div class="seg" id="measureSeg">
+            <button data-v="total">Total duration</button>
+            <button data-v="iteration">Per iteration</button>
+          </div>
+          <div class="checks">
+            <label class="check" id="bandCheckLabel"><input type="checkbox" id="bandCheck"> Min-max band</label>
+            <label class="check"><input type="checkbox" id="varianceCheck"> Variance</label>
+            <label class="check"><input type="checkbox" id="alignCheck"> Align time axes</label>
+            <label class="check" title="Use the same value range on every chart so they can be compared"><input type="checkbox" id="sameYCheck"> Same Y scale</label>
+            <label class="check" title="Start the value axis at zero"><input type="checkbox" id="zeroYCheck"> Start at zero</label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="note">Prototype note: until the API fix is deployed, the server returns at most ~52 points per series.
+      This page re-pairs and sorts those points so they're plotted correctly, but older points may be missing.</p>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<div class="link-box" id="linkBox" hidden>
+  <div class="row">
+    <input type="text" id="linkField" readonly aria-label="Link to this setup">
+    <button class="icon-btn" id="linkBoxClose" title="Close"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+  </div>
+  <div class="link-box-msg" id="linkBoxMsg"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<script>
+"use strict";
+
+const API = "https://appstats.tracktion.com/benchmarkapi.php";
+
+const PLATFORMS = [ { label: "All", value: "" }, { label: "Linux", value: "Linux" },
+                    { label: "macOS", value: "Mac OSX" }, { label: "Windows", value: "Windows" } ];
+const FAMILY_COLOURS = { "Linux": "#e8772e", "Mac OSX": "#3b7ce6", "Windows": "#1f9d74" };
+const FALLBACK_COLOURS = [ "#8a63d2", "#d14d72", "#5b8c1a", "#b08900" ];
+const PRESETS = [ { label: "1M", months: 1 }, { label: "3M", months: 3 }, { label: "6M", months: 6 },
+                  { label: "1Y", months: 12 }, { label: "All", months: 0 } ];
+
+const DEFAULTS = { platform: "", branch: "refs/heads/develop", from: "", to: "",
+                   measure: "total", band: false, variance: false, align: true, sameY: false, zeroY: false, cols: "2" };
+
+const state = { ...DEFAULTS, cards: [] };
+let catalog = [];             // [{ category, name, description }]
+let branches = [];
+const selection = new Set();  // keyId strings
+let categoryFilter = "";
+const openCategories = new Set();
+let nextCardId = 1;
+
+const $ = id => document.getElementById (id);
+const keyId = k => JSON.stringify ([ k.category, k.name, k.description ]);
+const sameKey = (a, b) => keyId (a) === keyId (b);
+const shortBranch = b => (b || "").replace (/^refs\/heads\//, "");
+const shortCategory = c => (c || "").replace (/\/tracktion_benchmarks$/, "");
+const family = p => [ "Linux", "Mac OSX", "Windows" ].find (f => (p || "").startsWith (f)) || (p || "Unknown");
+const familyLabel = f => f === "Mac OSX" ? "macOS" : f;
+const platformLabel = v => (PLATFORMS.find (p => p.value === v) || { label: v }).label;
+
+//==============================================================================
+// API
+async function api (params)
+{
+    const res = await fetch (API, { method: "POST", body: new URLSearchParams (params) });
+    if (! res.ok) throw new Error ("HTTP " + res.status);
+    return res.json();
+}
+
+// Returns cached data immediately when present (refreshing it in the background), otherwise fetches it
+async function cachedApi (cacheKey, params, maxAgeMs, onRefresh)
+{
+    let hit = null;
+    try { hit = JSON.parse (localStorage.getItem (cacheKey)); } catch {}
+
+    const fetchAndStore = () => api (params).then (data =>
+    {
+        try { localStorage.setItem (cacheKey, JSON.stringify ({ t: Date.now(), data })); } catch {}
+        return data;
+    });
+
+    if (hit && hit.data)
+    {
+        if (Date.now() - hit.t > maxAgeMs)
+            fetchAndStore().then (onRefresh).catch (() => {});
+
+        return hit.data;
+    }
+
+    return fetchAndStore();
+}
+
+// Limit concurrent result requests so the server isn't flooded
+const queue = [];
+let active = 0;
+function enqueue (fn)
+{
+    return new Promise ((resolve, reject) => { queue.push ({ fn, resolve, reject }); pump(); });
+}
+function pump()
+{
+    while (active < 4 && queue.length)
+    {
+        const { fn, resolve, reject } = queue.shift();
+        ++active;
+        fn().then (resolve, reject).finally (() => { --active; pump(); });
+    }
+}
+
+//==============================================================================
+// URL state
+function encodeParts (parts) { return parts.map (p => String (p ?? "").replaceAll ("%", "%25").replaceAll ("|", "%7C")).join ("|"); }
+function decodeParts (s)     { return s.split ("|").map (p => p.replaceAll ("%7C", "|").replaceAll ("%25", "%")); }
+
+function writeURL()
+{
+    const u = new URLSearchParams();
+
+    for (const k of [ "platform", "branch", "from", "to", "measure", "cols" ])
+        if (state[k] !== DEFAULTS[k]) u.set (k, state[k]);
+
+    for (const k of [ "band", "variance", "align", "sameY", "zeroY" ])
+        if (state[k] !== DEFAULTS[k]) u.set (k, state[k] ? "1" : "0");
+
+    for (const c of state.cards)
+    {
+        const parts = [ c.key.category, c.key.name, c.key.description ];
+        u.append ("c", c.locked ? "!" + encodeParts ([ ...parts, c.scope.platform, c.scope.branch, c.scope.from, c.scope.to ])
+                                : encodeParts (parts));
+    }
+
+    // replaceState throws when the page is opened from a file or data: URL,
+    // so the setup just isn't saved to the URL in that case
+    const qs = u.toString();
+    try { history.replaceState (null, "", qs ? "?" + qs : location.pathname); } catch {}
+}
+
+function readURL()
+{
+    const u = new URLSearchParams (location.search);
+
+    for (const k of [ "platform", "branch", "from", "to", "measure", "cols" ])
+        if (u.has (k)) state[k] = u.get (k);
+
+    for (const k of [ "band", "variance", "align", "sameY", "zeroY" ])
+        if (u.has (k)) state[k] = u.get (k) === "1";
+
+    for (const raw of u.getAll ("c"))
+    {
+        const locked = raw.startsWith ("!");
+        const p = decodeParts (locked ? raw.slice (1) : raw);
+        if (p.length < 3) continue;
+
+        const key = { category: p[0], name: p[1], description: p[2] };
+        const scope = locked ? { platform: p[3] || "", branch: p[4] || "", from: p[5] || "", to: p[6] || "" } : null;
+        state.cards.push (makeCard (key, locked, scope));
+    }
+}
+
+//==============================================================================
+// Cards
+function currentScope() { return { platform: state.platform, branch: state.branch, from: state.from, to: state.to }; }
+function cardScope (c)  { return c.locked ? c.scope : currentScope(); }
+
+function makeCard (key, locked = false, scope = null)
+{
+    return { id: nextCardId++, key, locked, scope, status: "idle", series: [], error: "", chart: null, el: null, token: 0 };
+}
+
+function normaliseSeries (r)
+{
+    // The live API truncates GROUP_CONCAT output, so arrays can differ in length.
+    // Values come from the same rows in the same order, so trim to the shortest and sort by time.
+    const fields = [ "benchmark_time", "benchmark_duration", "benchmark_duration_min", "benchmark_duration_max",
+                     "benchmark_duration_mean", "benchmark_duration_variance" ];
+    const n = Math.min (...fields.map (f => (r[f] || []).length));
+    const points = [];
+
+    for (let i = 0; i < n; ++i)
+    {
+        const t = Date.parse (String (r.benchmark_time[i]).replace (" ", "T"));
+        if (Number.isNaN (t)) continue;
+
+        points.push ({ t, total: +r.benchmark_duration[i], min: +r.benchmark_duration_min[i], max: +r.benchmark_duration_max[i],
+                       mean: +r.benchmark_duration_mean[i], variance: +r.benchmark_duration_variance[i] });
+    }
+
+    points.sort ((a, b) => a.t - b.t);
+    return { platform: r.benchmark_platform, family: family (r.benchmark_platform), branch: r.benchmark_branch_name, points };
+}
+
+async function loadCard (c)
+{
+    const token = ++c.token;
+    c.status = "loading";
+    renderCard (c);
+
+    const s = cardScope (c);
+    const params = { request: "fetch_results_grouped", benchmark_category: c.key.category,
+                     benchmark_name: c.key.name, benchmark_description: c.key.description };
+    if (s.platform) params.benchmark_platform = s.platform;
+    if (s.branch)   params.benchmark_branch_name = s.branch;
+    if (s.from)     params.start_date = s.from;
+    if (s.to)       params.end_date = s.to + " 23:59:59";
+
+    try
+    {
+        const res = await enqueue (() => api (params));
+        if (token !== c.token) return;
+        if (! Array.isArray (res)) throw new Error ((res && res.message) || "Unexpected response");
+
+        c.series = res.map (normaliseSeries).filter (s => s.points.length)
+                      .sort ((a, b) => a.family.localeCompare (b.family));
+        c.status = c.series.length ? "ok" : "empty";
+    }
+    catch (e)
+    {
+        if (token !== c.token) return;
+        c.status = "error";
+        c.error = e.message;
+    }
+
+    if (state.cards.includes (c))
+    {
+        renderCard (c);
+        alignAxes();
+    }
+}
+
+function refreshUnlocked()
+{
+    for (const c of state.cards)
+        if (! c.locked) loadCard (c);
+}
+
+function removeCard (c)
+{
+    if (c.chart) c.chart.destroy();
+    c.el?.remove();
+    state.cards = state.cards.filter (x => x !== c);
+}
+
+function addSelection (replace)
+{
+    if (replace)
+        for (const c of [ ...state.cards ])
+            if (! c.locked) removeCard (c);
+
+    const keys = catalog.filter (k => selection.has (keyId (k)));
+
+    for (const k of keys)
+    {
+        if (state.cards.some (c => ! c.locked && sameKey (c.key, k)))
+            continue;
+
+        const c = makeCard (k);
+        state.cards.push (c);
+        loadCard (c);
+    }
+
+    selection.clear();
+    afterCardsChanged();
+    renderPicker();
+}
+
+function afterCardsChanged()
+{
+    renderCards();
+    writeURL();
+}
+
+//==============================================================================
+// Card rendering
+const ICON = {
+    lock:   '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+    unlock: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>',
+    close:  '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+};
+
+function scopeTags (s, locked)
+{
+    const range = s.from || s.to ? (s.from || "start") + " to " + (s.to || "now") : "All time";
+    return [ s.platform ? platformLabel (s.platform) : "All platforms",
+             s.branch ? shortBranch (s.branch) : "All branches",
+             range ].map (t => ({ text: t, locked }));
+}
+
+function createCardEl (c)
+{
+    const el = document.createElement ("article");
+    el.className = "card";
+    el.innerHTML = `
+      <div class="card-head">
+        <div class="card-titles"><div class="card-title"></div><div class="card-sub"></div><div class="tags"></div></div>
+        <div class="card-actions">
+          <button class="icon-btn lock"></button>
+          <button class="icon-btn remove" title="Remove chart">${ICON.close}</button>
+        </div>
+      </div>
+      <div class="card-body"><canvas></canvas><div class="card-msg"></div></div>
+      <div class="card-foot"></div>`;
+
+    el.querySelector (".lock").addEventListener ("click", () => toggleLock (c));
+    el.querySelector (".remove").addEventListener ("click", () => { removeCard (c); afterCardsChanged(); renderPicker(); });
+    c.el = el;
+    return el;
+}
+
+function toggleLock (c)
+{
+    c.locked = ! c.locked;
+
+    if (c.locked)
+    {
+        c.scope = currentScope();
+    }
+    else
+    {
+        const changed = JSON.stringify (c.scope) !== JSON.stringify (currentScope());
+        c.scope = null;
+        if (changed) loadCard (c);
+    }
+
+    renderCard (c);
+    writeURL();
+    renderPicker();
+}
+
+function renderCard (c)
+{
+    const el = c.el || createCardEl (c);
+    el.classList.toggle ("is-locked", c.locked);
+
+    const sameAsName = c.key.description === c.key.name;
+    el.querySelector (".card-title").textContent = c.key.name;
+    el.querySelector (".card-sub").textContent = sameAsName ? "" : c.key.description;
+
+    const tags = el.querySelector (".tags");
+    tags.replaceChildren();
+    const allTags = [ { text: shortCategory (c.key.category) } ];
+    if (c.locked) allTags.push (...scopeTags (c.scope, true));
+
+    for (const t of allTags)
+    {
+        const span = document.createElement ("span");
+        span.className = "tag" + (t.locked ? " locked" : "");
+        span.textContent = t.text;
+        tags.append (span);
+    }
+
+    const lockBtn = el.querySelector (".lock");
+    lockBtn.setAttribute ("aria-pressed", c.locked);
+    lockBtn.title = c.locked ? "Unlock: follow the scope settings again" : "Lock: keep this chart and its scope when replacing or changing scope";
+    lockBtn.innerHTML = c.locked ? ICON.lock : ICON.unlock;
+
+    const msg = el.querySelector (".card-msg");
+    msg.innerHTML = "";
+
+    if (c.status === "loading" && ! c.chart)
+        msg.innerHTML = '<div class="spinner"></div>';
+    else if (c.status === "empty")
+        msg.textContent = "No results for this scope. Try another platform, branch or date range.";
+    else if (c.status === "error")
+        msg.textContent = "Couldn't load results: " + c.error;
+
+    if (c.status === "ok")
+        drawChart (c);
+    else if (c.status !== "loading" && c.chart)
+        { c.chart.destroy(); c.chart = null; }
+
+    renderCardFoot (c);
+}
+
+function renderCardFoot (c)
+{
+    const foot = c.el.querySelector (".card-foot");
+    foot.replaceChildren();
+    if (c.status !== "ok") return;
+
+    for (const s of c.series)
+    {
+        const last = s.points[s.points.length - 1];
+        const value = state.measure === "total" ? last.total : last.mean;
+        const span = document.createElement ("span");
+        const label = c.series.length > 1 ? familyLabel (s.family) + " " : "";
+        span.innerHTML = `${label}latest <b></b> on ${new Date (last.t).toLocaleDateString()} · ${s.points.length} pts`;
+        span.querySelector ("b").textContent = formatSeconds (value);
+        foot.append (span);
+    }
+}
+
+//==============================================================================
+// Charts
+function cssVar (name) { return getComputedStyle (document.documentElement).getPropertyValue (name).trim(); }
+
+function withAlpha (hex, a)
+{
+    const n = parseInt (hex.slice (1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+function unitFor (maxValue)
+{
+    if (maxValue < 1e-3) return { unit: "µs", scale: 1e6 };
+    if (maxValue < 1)    return { unit: "ms", scale: 1e3 };
+    return { unit: "s", scale: 1 };
+}
+
+function formatSeconds (v)
+{
+    if (! Number.isFinite (v)) return "-";
+    const { unit, scale } = unitFor (Math.abs (v));
+    return +(v * scale).toPrecision (3) + " " + unit;
+}
+
+function buildDatasets (c)
+{
+    const multi = c.series.length > 1;
+    const datasets = [];
+
+    c.series.forEach ((s, i) =>
+    {
+        const colour = FAMILY_COLOURS[s.family] || FALLBACK_COLOURS[i % FALLBACK_COLOURS.length];
+        const prefix = multi ? familyLabel (s.family) + " " : "";
+        const pts = f => s.points.map (p => ({ x: p.t, y: p[f] }));
+        const line = (label, data, extra = {}) => ({ label, data, borderColor: colour, backgroundColor: colour,
+                                                     borderWidth: 1.75, pointRadius: 1.5, pointHoverRadius: 4,
+                                                     tension: 0, ...extra });
+
+        if (state.measure === "total")
+        {
+            datasets.push (line (prefix + "Total", pts ("total")));
+        }
+        else
+        {
+            if (state.band)
+            {
+                datasets.push (line (prefix + "Min", pts ("min"), { borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, hideInLegend: true }));
+                datasets.push (line (prefix + "Max", pts ("max"), { borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, hideInLegend: true,
+                                                                   backgroundColor: withAlpha (colour, .14), fill: "-1" }));
+            }
+
+            datasets.push (line (prefix + "Mean", pts ("mean")));
+        }
+
+        if (state.variance)
+            datasets.push (line (prefix + "Variance", pts ("variance"), { borderDash: [ 4, 3 ], borderWidth: 1.25, pointRadius: 0, yAxisID: "y2" }));
+    });
+
+    return datasets;
+}
+
+function drawChart (c)
+{
+    const datasets = buildDatasets (c);
+    const primary = datasets.filter (d => d.yAxisID !== "y2" && ! d.hideInLegend);
+    const maxY = Math.max (0, ...primary.flatMap (d => d.data.map (p => p.y)).filter (Number.isFinite));
+    const { unit, scale } = unitFor (maxY);
+    c.yTick = v => +(v * scale).toPrecision (3) + " " + unit;
+
+    const grid = cssVar ("--border");
+    const text = cssVar ("--muted");
+    const showLegend = datasets.some (d => ! d.hideInLegend && (c.series.length > 1 || d.yAxisID === "y2"));
+
+    const config = {
+        type: "line",
+        data: { datasets },
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: false, normalized: true,
+            interaction: { mode: "nearest", axis: "x", intersect: false },
+            scales: {
+                x: { type: "time", time: { tooltipFormat: "d MMM yyyy, HH:mm" }, grid: { color: grid }, ticks: { color: text, maxRotation: 0, autoSkipPadding: 16 } },
+                // Fixed axis widths so the plot areas, and therefore the time axes, line up across charts
+                y: { beginAtZero: state.zeroY, grid: { color: grid }, afterFit: s => { s.width = 64; },
+                     ticks: { color: text, callback: c.yTick } },
+                y2: { display: state.variance, beginAtZero: state.zeroY, position: "right", grid: { drawOnChartArea: false }, afterFit: s => { s.width = 64; },
+                      ticks: { color: text, maxTicksLimit: 5 } },
+            },
+            plugins: {
+                legend: { display: showLegend, labels: { color: text, boxWidth: 12, boxHeight: 2, filter: (item, data) => ! data.datasets[item.datasetIndex].hideInLegend } },
+                tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.dataset.yAxisID === "y2" ? ctx.parsed.y.toExponential (2) : formatSeconds (ctx.parsed.y)}` } },
+            },
+        },
+    };
+
+    if (c.chart) c.chart.destroy();
+    c.chart = new Chart (c.el.querySelector ("canvas"), config);
+}
+
+function alignAxes()
+{
+    // Only align charts that share a scope, so a locked chart from another
+    // date range doesn't squash the others
+    const charts = state.cards.filter (c => c.chart && c.status === "ok");
+    const ranges = new Map();
+    const scopeId = c => JSON.stringify (cardScope (c));
+
+    for (const c of charts)
+    {
+        const r = ranges.get (scopeId (c)) || { min: Infinity, max: -Infinity };
+        for (const s of c.series)
+        {
+            r.min = Math.min (r.min, s.points[0].t);
+            r.max = Math.max (r.max, s.points[s.points.length - 1].t);
+        }
+        ranges.set (scopeId (c), r);
+    }
+
+    // Same Y scale: one value range (and unit) across every chart so heights can be compared
+    const yRange = { y: { min: Infinity, max: -Infinity }, y2: { min: Infinity, max: -Infinity } };
+
+    if (state.sameY)
+        for (const c of charts)
+            for (const d of c.chart.data.datasets)
+            {
+                const r = yRange[d.yAxisID === "y2" ? "y2" : "y"];
+                for (const p of d.data)
+                    if (Number.isFinite (p.y)) { r.min = Math.min (r.min, p.y); r.max = Math.max (r.max, p.y); }
+            }
+
+    const padded = r =>
+    {
+        if (! Number.isFinite (r.min)) return { min: undefined, max: undefined };
+        const pad = (r.max - r.min) * 0.05 || Math.abs (r.max) * 0.05 || 1e-9;
+        return { min: state.zeroY ? 0 : Math.max (0, r.min - pad), max: r.max + pad };
+    };
+
+    const y = padded (yRange.y), y2 = padded (yRange.y2);
+    const { unit, scale } = unitFor (yRange.y.max);
+    const sharedTick = v => +(v * scale).toPrecision (3) + " " + unit;
+
+    for (const c of charts)
+    {
+        const r = ranges.get (scopeId (c));
+        const scales = c.chart.options.scales;
+        scales.x.min = state.align ? r.min : undefined;
+        scales.x.max = state.align ? r.max : undefined;
+        scales.y.min = state.sameY ? y.min : undefined;
+        scales.y.max = state.sameY ? y.max : undefined;
+        scales.y.ticks.callback = state.sameY ? sharedTick : c.yTick;
+        scales.y2.min = state.sameY ? y2.min : undefined;
+        scales.y2.max = state.sameY ? y2.max : undefined;
+        c.chart.update ("none");
+    }
+}
+
+function redrawAll()
+{
+    for (const c of state.cards) renderCard (c);
+    alignAxes();
+}
+
+function renderCards()
+{
+    const grid = $("grid");
+    const stacked = state.cols === "stack" || state.cols === "1";
+    grid.classList.toggle ("stacked", stacked);
+    grid.style.setProperty ("--cols", stacked ? 1 : state.cols);
+    $("chartCount").textContent = state.cards.length ? state.cards.length + (state.cards.length === 1 ? " chart" : " charts") : "";
+
+    if (! state.cards.length)
+    {
+        grid.innerHTML = `<div class="empty" style="grid-column: 1 / -1">
+            <h3>No charts yet</h3>
+            <div>Choose what to compare:</div>
+            <ol><li>Set the platform, branch and date range under <b>Scope</b></li>
+                <li>Tick benchmarks in the list (search to narrow it down)</li>
+                <li><b>Add</b> them, or <b>Replace</b> the unlocked charts</li>
+                <li><b>Lock</b> a chart to keep it while you change the scope</li></ol></div>`;
+        return;
+    }
+
+    grid.querySelector (".empty")?.remove();
+
+    for (const c of state.cards)
+    {
+        if (! c.el) renderCard (c);
+        grid.append (c.el);  // append re-orders existing elements to match state
+    }
+
+    // Charts need a resize after the column count changes
+    for (const c of state.cards) c.chart?.resize();
+}
+
+//==============================================================================
+// Scope controls
+function renderScope()
+{
+    for (const b of $("platformSeg").children) b.setAttribute ("aria-pressed", b.dataset.v === state.platform);
+    for (const b of $("measureSeg").children)  b.setAttribute ("aria-pressed", b.dataset.v === state.measure);
+    for (const b of $("colsSeg").children)     b.setAttribute ("aria-pressed", b.dataset.v === (state.cols === "1" ? "stack" : state.cols));
+
+    $("branchSelect").value = state.branch;
+    $("fromDate").value = state.from;
+    $("toDate").value = state.to;
+    $("bandCheck").checked = state.band;
+    $("bandCheck").disabled = state.measure !== "iteration";
+    $("bandCheckLabel").classList.toggle ("disabled", state.measure !== "iteration");
+    $("varianceCheck").checked = state.variance;
+    $("alignCheck").checked = state.align;
+    $("sameYCheck").checked = state.sameY;
+    $("zeroYCheck").checked = state.zeroY;
+
+    for (const b of $("presets").children)
+        b.setAttribute ("aria-pressed", state.to === "" && state.from === presetFrom (+b.dataset.months));
+
+    // Summary shown when the controls panel is collapsed
+    const summary = $("controlsSummary");
+    summary.replaceChildren();
+    const items = [ ...scopeTags (currentScope(), false).map (t => t.text),
+                    state.measure === "total" ? "Total duration" : "Per iteration" ];
+    for (const text of items)
+        summary.append (Object.assign (document.createElement ("span"), { className: "tag", textContent: text }));
+}
+
+function setControlsCollapsed (collapsed)
+{
+    $("controls").dataset.collapsed = collapsed;
+    $("controlsToggle").setAttribute ("aria-expanded", ! collapsed);
+    try { localStorage.setItem ("bm_controls_collapsed", collapsed ? "1" : "0"); } catch {}
+}
+
+function presetFrom (months)
+{
+    if (! months) return "";
+    const d = new Date();
+    d.setMonth (d.getMonth() - months);
+    return d.toISOString().slice (0, 10);
+}
+
+let scopeTimer = 0;
+function scopeChanged()
+{
+    renderScope();
+    writeURL();
+    clearTimeout (scopeTimer);
+    scopeTimer = setTimeout (refreshUnlocked, 250);
+}
+
+function displayChanged()
+{
+    renderScope();
+    writeURL();
+    redrawAll();
+}
+
+function setupControls()
+{
+    for (const p of PLATFORMS)
+    {
+        const b = document.createElement ("button");
+        b.textContent = p.label;
+        b.dataset.v = p.value;
+        b.addEventListener ("click", () => { state.platform = p.value; scopeChanged(); });
+        $("platformSeg").append (b);
+    }
+
+    for (const p of PRESETS)
+    {
+        const b = document.createElement ("button");
+        b.textContent = p.label;
+        b.dataset.months = p.months;
+        b.addEventListener ("click", () => { state.from = presetFrom (p.months); state.to = ""; scopeChanged(); });
+        $("presets").append (b);
+    }
+
+    $("branchSelect").addEventListener ("change", e => { state.branch = e.target.value; scopeChanged(); });
+    $("fromDate").addEventListener ("change", e => { state.from = e.target.value; scopeChanged(); });
+    $("toDate").addEventListener ("change", e => { state.to = e.target.value; scopeChanged(); });
+
+    for (const b of $("measureSeg").children)
+        b.addEventListener ("click", () => { state.measure = b.dataset.v; displayChanged(); });
+
+    for (const b of $("colsSeg").children)
+        b.addEventListener ("click", () => { state.cols = b.dataset.v; renderScope(); writeURL(); renderCards(); });
+
+    $("bandCheck").addEventListener ("change", e => { state.band = e.target.checked; displayChanged(); });
+    $("varianceCheck").addEventListener ("change", e => { state.variance = e.target.checked; displayChanged(); });
+    $("alignCheck").addEventListener ("change", e => { state.align = e.target.checked; displayChanged(); });
+    $("sameYCheck").addEventListener ("change", e => { state.sameY = e.target.checked; displayChanged(); });
+    $("zeroYCheck").addEventListener ("change", e => { state.zeroY = e.target.checked; displayChanged(); });
+
+    $("controlsToggle").addEventListener ("click", () => setControlsCollapsed ($("controls").dataset.collapsed !== "true"));
+    try { setControlsCollapsed (localStorage.getItem ("bm_controls_collapsed") === "1"); } catch {}
+
+    $("refreshBtn").addEventListener ("click", refreshUnlocked);
+    $("clearUnlockedBtn").addEventListener ("click", () =>
+    {
+        for (const c of [ ...state.cards ]) if (! c.locked) removeCard (c);
+        afterCardsChanged();
+        renderPicker();
+    });
+    $("copyLinkBtn").addEventListener ("click", copyLink);
+    $("linkBoxClose").addEventListener ("click", () => { $("linkBox").hidden = true; });
+    document.addEventListener ("keydown", e => { if (e.key === "Escape") $("linkBox").hidden = true; });
+
+    $("addBtn").addEventListener ("click", () => addSelection (false));
+    $("replaceBtn").addEventListener ("click", () => addSelection (true));
+    $("clearSel").addEventListener ("click", () => { selection.clear(); renderPicker(); });
+
+    let searchTimer = 0;
+    $("search").addEventListener ("input", () => { clearTimeout (searchTimer); searchTimer = setTimeout (renderPicker, 120); });
+}
+
+function renderBranches()
+{
+    const sel = $("branchSelect");
+    sel.replaceChildren (new Option ("All branches", ""));
+    const list = branches.includes (state.branch) || ! state.branch ? branches : [ state.branch, ...branches ];
+    for (const b of list) sel.append (new Option (shortBranch (b), b));
+    sel.value = state.branch;
+}
+
+//==============================================================================
+// Picker
+function renderCategoryChips()
+{
+    const cats = [ ...new Set (catalog.map (k => k.category)) ];
+    const box = $("cats");
+    box.replaceChildren();
+
+    for (const cat of [ "", ...cats ])
+    {
+        const b = document.createElement ("button");
+        b.className = "chip";
+        b.textContent = cat ? shortCategory (cat) : "All";
+        b.setAttribute ("aria-pressed", cat === categoryFilter);
+        b.addEventListener ("click", () => { categoryFilter = cat; renderCategoryChips(); renderPicker(); });
+        box.append (b);
+    }
+}
+
+function renderPicker()
+{
+    const tree = $("tree");
+    const terms = $("search").value.trim().toLowerCase().split (/\s+/).filter (Boolean);
+    const shown = new Set (state.cards.filter (c => ! c.locked).map (c => keyId (c.key)));
+
+    // category -> name -> [keys]
+    const groups = new Map();
+    for (const k of catalog)
+    {
+        if (categoryFilter && k.category !== categoryFilter) continue;
+        const hay = (k.category + " " + k.name + " " + k.description).toLowerCase();
+        if (terms.some (t => ! hay.includes (t))) continue;
+
+        if (! groups.has (k.category)) groups.set (k.category, new Map());
+        const names = groups.get (k.category);
+        if (! names.has (k.name)) names.set (k.name, []);
+        names.get (k.name).push (k);
+    }
+
+    const scrollTop = tree.scrollTop;
+    tree.replaceChildren();
+
+    if (! groups.size)
+    {
+        tree.innerHTML = '<div class="tree-msg">No benchmarks match.</div>';
+    }
+
+    const forceOpen = terms.length > 0 || categoryFilter !== "" || groups.size === 1;
+
+    for (const [ cat, names ] of groups)
+    {
+        const total = [ ...names.values() ].reduce ((n, ks) => n + ks.length, 0);
+        const catEl = document.createElement ("div");
+        catEl.className = "cat";
+        catEl.dataset.open = forceOpen || openCategories.has (cat);
+
+        const head = document.createElement ("button");
+        head.className = "cat-head";
+        head.innerHTML = '<svg class="chev" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 4.5 3 3 3-3"/></svg><span></span><span class="count"></span>';
+        head.children[1].textContent = shortCategory (cat);
+        head.children[2].textContent = total;
+        head.addEventListener ("click", () =>
+        {
+            const open = catEl.dataset.open !== "true";
+            catEl.dataset.open = open;
+            open ? openCategories.add (cat) : openCategories.delete (cat);
+        });
+
+        const body = document.createElement ("div");
+        body.className = "cat-body";
+
+        for (const [ name, keys ] of names)
+        {
+            const single = keys.length === 1;
+            const ids = keys.map (keyId);
+            const nSel = ids.filter (id => selection.has (id)).length;
+
+            const nameRow = document.createElement ("label");
+            nameRow.className = "bm-row bm-name" + (single && nSel ? " selected" : "");
+            const cb = document.createElement ("input");
+            cb.type = "checkbox";
+            cb.checked = nSel === ids.length;
+            cb.indeterminate = nSel > 0 && nSel < ids.length;
+            cb.addEventListener ("change", () =>
+            {
+                for (const id of ids) cb.checked ? selection.add (id) : selection.delete (id);
+                renderPicker();
+            });
+            const span = document.createElement ("span");
+            span.textContent = single && keys[0].description !== name ? name + " - " + keys[0].description : name;
+            nameRow.append (cb, span);
+
+            if (single && shown.has (ids[0])) nameRow.append (Object.assign (document.createElement ("i"), { className: "shown-dot", title: "Shown in charts" }));
+            if (! single) nameRow.append (Object.assign (document.createElement ("span"), { className: "count", textContent: keys.length }));
+            body.append (nameRow);
+
+            if (! single)
+            {
+                const children = document.createElement ("div");
+                children.className = "bm-children";
+
+                for (const k of keys)
+                {
+                    const id = keyId (k);
+                    const row = document.createElement ("label");
+                    row.className = "bm-row bm-desc" + (selection.has (id) ? " selected" : "");
+                    const ccb = document.createElement ("input");
+                    ccb.type = "checkbox";
+                    ccb.checked = selection.has (id);
+                    ccb.addEventListener ("change", () => { ccb.checked ? selection.add (id) : selection.delete (id); renderPicker(); });
+                    const t = document.createElement ("span");
+                    t.textContent = k.description;
+                    row.append (ccb, t);
+                    if (shown.has (id)) row.append (Object.assign (document.createElement ("i"), { className: "shown-dot", title: "Shown in charts" }));
+                    children.append (row);
+                }
+
+                body.append (children);
+            }
+        }
+
+        catEl.append (head, body);
+        tree.append (catEl);
+    }
+
+    tree.scrollTop = scrollTop;
+
+    const n = selection.size;
+    $("selCount").textContent = n ? n + " selected" : "None selected";
+    $("clearSel").disabled = ! n;
+    $("addBtn").disabled = ! n;
+    $("replaceBtn").disabled = ! n;
+    $("catalogCount").textContent = catalog.length ? catalog.length + " total" : "";
+}
+
+function setCatalog (rows)
+{
+    const seen = new Set();
+    catalog = [];
+
+    for (const r of rows)
+    {
+        const k = { category: r.benchmark_category, name: r.benchmark_name, description: r.benchmark_description };
+        const id = keyId (k);
+        if (seen.has (id)) continue;
+        seen.add (id);
+        catalog.push (k);
+    }
+
+    catalog.sort ((a, b) => a.category.localeCompare (b.category) || a.name.localeCompare (b.name) || a.description.localeCompare (b.description));
+    renderCategoryChips();
+    renderPicker();
+}
+
+function setBranches (rows)
+{
+    branches = rows.map (r => r.benchmark_branch_name).filter (Boolean).sort ((a, b) =>
+        (shortBranch (a) === "develop" ? -1 : 0) - (shortBranch (b) === "develop" ? -1 : 0) || a.localeCompare (b));
+    renderBranches();
+}
+
+//==============================================================================
+// The async clipboard API is blocked in some embedded browsers, so fall back to
+// execCommand, and finally to showing the link selected for a manual copy
+async function copyLink()
+{
+    const url = location.href;
+
+    try
+    {
+        await navigator.clipboard.writeText (url);
+        toast ("Link copied");
+        return;
+    }
+    catch {}
+
+    const field = $("linkField");
+    $("linkBox").hidden = false;
+    field.value = url;
+    field.focus();
+    field.select();
+
+    let copied = false;
+    try { copied = document.execCommand ("copy"); } catch {}
+
+    $("linkBoxMsg").textContent = copied ? "Link copied" : "Press " + (navigator.platform.startsWith ("Mac") ? "⌘C" : "Ctrl+C") + " to copy";
+}
+
+function toast (text)
+{
+    const t = $("toast");
+    t.textContent = text;
+    t.classList.add ("show");
+    clearTimeout (t._timer);
+    t._timer = setTimeout (() => t.classList.remove ("show"), 1600);
+}
+
+async function init()
+{
+    readURL();
+    setupControls();
+    renderScope();
+    renderCards();
+    for (const c of state.cards) loadCard (c);
+
+    const HOUR = 60 * 60 * 1000;
+
+    cachedApi ("bm_branches_v1", { request: "fetch_branches" }, HOUR, setBranches)
+        .then (setBranches).catch (() => {});
+
+    try
+    {
+        setCatalog (await cachedApi ("bm_catalog_v1", { request: "fetch_menus_grouped" }, HOUR, setCatalog));
+    }
+    catch (e)
+    {
+        $("tree").innerHTML = "";
+        const msg = Object.assign (document.createElement ("div"), { className: "tree-msg" });
+        msg.textContent = "Couldn't load the benchmark list: " + e.message;
+        $("tree").append (msg);
+    }
+}
+
+init();
+</script>
+</body>
+</html>
