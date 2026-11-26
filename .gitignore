@@ -74,5 +74,4 @@ bin
 doxygen/doc
 
 # Server-side API (contains credentials, deployed manually)
-benchmarkapi.php
-benchmarkapi.php_old.php
+benchmarkapi*.php
