@@ -125,14 +125,28 @@
       populateOptions (platforms_list, platforms);
     }
 
-    function buildMenus()
+    // Returns true if a filter value should be sent (i.e. it's not empty, as
+    // on first load before the menus are populated, and not "All")
+    function isFilterSet (value)
+    {
+      return value != "" && value != "All";
+    }
+
+    function buildFilterString()
     {
       var filterString = "";
 
-      if (categories_list.value != "All")     filterString += '&benchmark_category=' + categories_list.value;
-      if (names_list.value != "All")          filterString += '&benchmark_name=' + names_list.value;
-      if (descriptions_list.value != "All")   filterString += '&benchmark_description=' + descriptions_list.value;
-      if (platforms_list.value != "All")      filterString += '&benchmark_platform=' + platforms_list.value;
+      if (isFilterSet (categories_list.value))    filterString += '&benchmark_category=' + encodeURIComponent (categories_list.value);
+      if (isFilterSet (names_list.value))         filterString += '&benchmark_name=' + encodeURIComponent (names_list.value);
+      if (isFilterSet (descriptions_list.value))  filterString += '&benchmark_description=' + encodeURIComponent (descriptions_list.value);
+      if (isFilterSet (platforms_list.value))     filterString += '&benchmark_platform=' + encodeURIComponent (platforms_list.value);
+
+      return filterString;
+    }
+
+    function buildMenus()
+    {
+      var filterString = buildFilterString();
 
       document.getElementById ("loader").style.display = "block";
       getJSON ("https://appstats.tracktion.com/benchmarkapi.php", "request=fetch_menus" + filterString, function (status, res)
@@ -247,28 +261,15 @@
 
     function fetchResults()
     {
-      let categoryToShow    = categories_list.value;
-      let nameToShow        = names_list.value;
-      let descriptionToShow = descriptions_list.value;
-      let platformToShow    = platforms_list.value;
+      var filterString = buildFilterString();
 
-      if (categoryToShow == "All"
-          && nameToShow == "All"
-          && descriptionToShow == "All"
-          && platformToShow == "All")
+      if (filterString == "")
       {
         window.alert ("Please set at least one filter!");
         return;
       }
 
       charts.innerHTML = "";
-
-      var filterString = "";
-
-      if (categoryToShow != "All")      filterString += '&benchmark_category=' + categoryToShow;
-      if (nameToShow != "All")          filterString += '&benchmark_name=' + nameToShow;
-      if (descriptionToShow != "All")   filterString += '&benchmark_description=' + descriptionToShow;
-      if (platformToShow != "All")      filterString += '&benchmark_platform=' + platformToShow;
 
       document.getElementById ("loader").style.display = "block";
       getJSON ("https://appstats.tracktion.com/benchmarkapi.php", "request=fetch_results_grouped" + filterString, function (status, results)
