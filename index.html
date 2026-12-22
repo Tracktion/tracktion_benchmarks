@@ -96,7 +96,15 @@
   .bm-row input { margin: 2px 0 0; accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
   .bm-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .bm-name span { font-weight: 550; }
-  .bm-children { margin-left: 22px; border-left: 1px solid var(--border); padding-left: 2px; }
+  .bm-row .count { flex: none; margin-top: 1px; }
+  .bm-group { display: flex; align-items: flex-start; }
+  .bm-group > .bm-row { flex: 1; min-width: 0; }
+  .bm-toggle { flex: none; width: 18px; height: 23px; display: grid; place-items: center; border: 0; padding: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 4px; }
+  .bm-toggle:hover { background: var(--panel-2); color: var(--text); }
+  .bm-toggle .chev { transition: transform .12s; }
+  .bm-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+  .bm-toggle.spacer { visibility: hidden; cursor: default; }
+  .bm-children { margin-left: 40px; border-left: 1px solid var(--border); padding-left: 2px; }
   .bm-desc { color: var(--muted); font-size: 12.5px; }
   .bm-row.selected { background: var(--accent-weak); }
   .bm-row.selected span { color: var(--text); }
@@ -316,6 +324,7 @@ let branches = [];
 const selection = new Set();  // keyId strings
 let categoryFilter = "";
 const openCategories = new Set();
+const openNames = new Set();     // "category|name" groups expanded in the picker
 let nextCardId = 1;
 
 const $ = id => document.getElementById (id);
@@ -1074,12 +1083,35 @@ function renderPicker()
 
             if (single && shown.has (ids[0])) nameRow.append (Object.assign (document.createElement ("i"), { className: "shown-dot", title: "Shown in charts" }));
             if (! single) nameRow.append (Object.assign (document.createElement ("span"), { className: "count", textContent: keys.length }));
-            body.append (nameRow);
+
+            // Groups with several descriptions collapse; searching opens them all
+            const groupId = cat + "|" + name;
+            const expanded = ! single && (terms.length > 0 || openNames.has (groupId));
+            const toggle = document.createElement ("button");
+            toggle.type = "button";
+            toggle.className = "bm-toggle" + (single ? " spacer" : "");
+            toggle.innerHTML = '<svg class="chev" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 4.5 3 3 3-3"/></svg>';
+
+            const group = document.createElement ("div");
+            group.className = "bm-group";
+            group.append (toggle, nameRow);
+            body.append (group);
 
             if (! single)
             {
                 const children = document.createElement ("div");
                 children.className = "bm-children";
+                children.hidden = ! expanded;
+                toggle.setAttribute ("aria-expanded", expanded);
+                toggle.setAttribute ("aria-label", (expanded ? "Collapse " : "Expand ") + name);
+                toggle.addEventListener ("click", () =>
+                {
+                    const open = children.hidden;
+                    children.hidden = ! open;
+                    toggle.setAttribute ("aria-expanded", open);
+                    toggle.setAttribute ("aria-label", (open ? "Collapse " : "Expand ") + name);
+                    open ? openNames.add (groupId) : openNames.delete (groupId);
+                });
 
                 for (const k of keys)
                 {
